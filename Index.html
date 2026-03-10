@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sampen EV Finder | Pro Dashboard</title>
+    <style>
+        :root {
+            --accent: #00ffcc;
+            --bg: #0a0a0a;
+            --card-bg: #161616;
+            --text: #ffffff;
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+        }
+
+        header {
+            padding: 20px;
+            background: #000;
+            text-align: center;
+            border-bottom: 2px solid var(--accent);
+            box-shadow: 0 4px 20px rgba(0, 255, 204, 0.2);
+        }
+
+        .container {
+            padding: 20px;
+            max-width: 480px;
+            margin: auto;
+        }
+
+        .card {
+            background: var(--card-bg);
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 16px;
+            border: 1px solid #333;
+            transition: 0.3s;
+        }
+
+        h2, h3 { margin-top: 0; color: var(--accent); }
+
+        .label { font-size: 0.8rem; color: #888; text-transform: uppercase; letter-spacing: 1px; }
+
+        select, button {
+            width: 100%;
+            padding: 14px;
+            border-radius: 12px;
+            border: none;
+            margin-top: 10px;
+            font-weight: bold;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+
+        select { background: #222; color: white; border: 1px solid #444; }
+
+        .btn-start { background: var(--accent); color: #000; }
+        .btn-stop { background: #ff4444; color: #fff; }
+        .btn-outline { background: transparent; border: 1px solid var(--accent); color: var(--accent); }
+
+        .progress-container {
+            text-align: center;
+            padding: 30px 10px;
+            background: rgba(0, 255, 204, 0.03);
+            border-radius: 20px;
+            margin: 20px 0;
+        }
+
+        .progress-bar {
+            height: 12px;
+            background: #333;
+            border-radius: 6px;
+            margin-top: 15px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--accent);
+            width: 0%;
+            transition: width 0.5s ease;
+            box-shadow: 0 0 15px var(--accent);
+        }
+
+        .receipt-area {
+            display: none;
+            border-top: 1px dashed #444;
+            padding-top: 20px;
+            margin-top: 20px;
+        }
+
+        .success-msg { color: #00ff88; font-weight: bold; text-align: center; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1 style="margin:0;">Sampen EV 🔋</h1>
+    <small style="color: var(--accent);">Electric Vehicle Charging Station Finder</small>
+</header>
+
+<div class="container">
+    <div class="card" id="setupCard">
+        <h3>🚗 Station Check-In</h3>
+        
+        <div style="margin-bottom: 15px;">
+            <div class="label">Your Vehicle</div>
+            <select id="carModel">
+                <option value="40">Tata Nexon EV (40kWh)</option>
+                <option value="60">Tesla Model 3 (60kWh)</option>
+                <option value="30">MG ZS EV (30kWh)</option>
+                <option value="75">Hyundai IONIQ 5 (75kWh)</option>
+            </select>
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <div class="label">Parking Slot Number</div>
+            <select id="slotId">
+                <option value="P-101">Slot P-101 (Fast)</option>
+                <option value="P-102">Slot P-102 (Fast)</option>
+                <option value="P-201">Slot P-201 (Standard)</option>
+            </select>
+        </div>
+
+        <button class="btn-start" onclick="startCharging()">START CHARGING SESSION</button>
+    </div>
+
+    <div id="dashCard" class="card" style="display:none; border: 2px solid var(--accent);">
+        <h3>⚡ Live Charging</h3>
+        <p id="infoText" style="font-size: 0.9rem; color: #aaa;"></p>
+
+        <div class="progress-container">
+            <div class="label">Energy Delivered</div>
+            <div style="font-size: 3.5rem; font-weight: bold;"><span id="kwh">0.00</span></div>
+            <div style="font-size: 1.2rem; color: var(--accent); margin-bottom: 10px;">kWh</div>
+            
+            <div class="progress-bar">
+                <div id="fill" class="progress-fill"></div>
+            </div>
+        </div>
+
+        <button class="btn-stop" onclick="stopCharging()">STOP & PAY BILL</button>
+    </div>
+
+    <div id="receiptCard" class="card receipt-area">
+        <p class="success-msg">Payment Successful! ✅</p>
+        <div id="billSummary" style="font-family: monospace; background: #000; padding: 15px; border-radius: 8px; margin: 15px 0;"></div>
+        <button class="btn-outline" onclick="downloadReceipt()">Download PDF Receipt 📄</button>
+        <button onclick="location.reload()" style="background:none; color:#888; font-size:0.8rem;">Start New Session</button>
+    </div>
+</div>
+
+<script>
+    let kwh = 0;
+    let timer;
+    let currentCar = "";
+    let currentSlot = "";
+    let batterySize = 40;
+
+    function startCharging() {
+        // Get user selections
+        const carSelect = document.getElementById("carModel");
+        currentCar = carSelect.options[carSelect.selectedIndex].text;
+        batterySize = parseFloat(carSelect.value);
+        currentSlot = document.getElementById("slotId").value;
+
+        // UI Switch
+        document.getElementById("setupCard").style.display = "none";
+        document.getElementById("dashCard").style.display = "block";
+        document.getElementById("infoText").innerText = `${currentCar} | ${currentSlot}`;
+
+        // Simulation logic
+        kwh = 0;
+        timer = setInterval(() => {
+            kwh += 0.23; // Simulation speed
+            document.getElementById("kwh").innerText = kwh.toFixed(2);
+            
+            // Update progress bar
+            let percentage = (kwh / batterySize) * 100;
+            document.getElementById("fill").style.width = Math.min(percentage, 100) + "%";
+        }, 700);
+    }
+
+    function stopCharging() {
+        clearInterval(timer);
+        
+        const rate = 18.50;
+        const cost = kwh * rate;
+        const gst = cost * 0.18;
+        const total = (cost + gst).toFixed(2);
+
+        document.getElementById("dashCard").style.display = "none";
+        document.getElementById("receiptCard").style.display = "block";
+
+        const summary = `
+SAMPEN EV FINDER
+--------------------------
+DATE: ${new Date().toLocaleDateString()}
+VEHICLE: ${currentCar}
+SLOT: ${currentSlot}
+--------------------------
+UNITS: ${kwh.toFixed(2)} kWh
+RATE:  ₹${rate.toFixed(2)}
+GST:   18%
+TOTAL: ₹${total}
+--------------------------
+        `;
+        document.getElementById("billSummary").innerText = summary;
+        window.latestTotal = total;
+    }
+
+    function downloadReceipt() {
+        const text = document.getElementById("billSummary").innerText;
+        const blob = new Blob([text], {type: 'text/plain'});
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `Sampen_EV_Receipt_${Date.now()}.txt`;
+        link.click();
+    }
+</script>
+
+</body>
+</html>
